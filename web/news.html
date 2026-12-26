@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>同花顺个股资讯 · StockLab</title>
+    <style>
+      :root {
+        --bg: #f3f6fa;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --rule: #dce4ee;
+        --sea: #0d9488;
+      }
+      html[data-theme="dark"] {
+        --bg: #070b12;
+        --card: #0f1623;
+        --ink: #e6eef8;
+        --muted: #8496b0;
+        --rule: #213047;
+        --sea: #14b8a6;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        max-width: 840px;
+        padding: 28px 20px 48px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.7 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          system-ui,
+          sans-serif;
+      }
+      nav,
+      form {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      nav {
+        justify-content: space-between;
+        color: var(--muted);
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 20px;
+      }
+      a {
+        color: var(--sea);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      input,
+      button,
+      article {
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: var(--card);
+        color: var(--ink);
+        font: inherit;
+      }
+      .search-box {
+        position: relative;
+        flex: 1;
+        min-width: 210px;
+      }
+      .search-box input {
+        width: 100%;
+      }
+      .suggest {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        padding: 4px;
+        z-index: 20;
+        max-height: 260px;
+        overflow-y: auto;
+      }
+      .suggest button {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        padding: 7px 10px;
+      }
+      .suggest button:hover {
+        background: rgba(20, 184, 166, 0.15);
+      }
+      button.primary {
+        background: var(--sea);
+        border-color: var(--sea);
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      article {
+        padding: 18px 20px;
+        margin: 12px 0;
+      }
+      article a {
+        display: block;
+        font-size: 17px;
+        font-weight: 650;
+        margin-top: 4px;
+      }
+      small,
+      p {
+        color: var(--muted);
+      }
+      article p {
+        margin-bottom: 0;
+      }
+      h1 {
+        letter-spacing: -0.6px;
+        font-size: 25px;
+        margin: 0 0 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      if (localStorage.getItem("lab.theme") === "light") {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    </script>
+    <nav>
+      <b>StockLab / 个股实时资讯流</b>
+      <div style="display: flex; gap: 14px; align-items: center">
+        <a href="/">← 返回短线量化终端</a>
+      </div>
+    </nav>
+    <h1>同花顺个股分时新闻与催化检索</h1>
+    <form autocomplete="off">
+      <div class="search-box">
+        <input
+          aria-label="六位 A 股代码或中文名称"
+          placeholder="输入6位代码或中文股票简称（如 002439 / 启明星辰）"
+          maxlength="24"
+          required
+          value="002439"
+        />
+        <div class="suggest" hidden></div>
+      </div>
+      <button class="primary">查询资讯</button>
+    </form>
+    <p role="status">支持代码或中文简称模糊联想，查看最近 20 条同花顺分时催化新闻。</p>
+    <main></main>
+    <script>
+      const form = document.querySelector("form"),
+        input = form.querySelector("input"),
+        suggest = form.querySelector(".suggest"),
+        button = form.querySelector("button"),
+        statusLine = document.querySelector("[role=status]"),
+        main = document.querySelector("main");
+      let timer = null;
+      function add(parent, tag, value) {
+        const el = document.createElement(tag);
+        el.textContent = value;
+        parent.append(el);
+        return el;
+      }
+      input.addEventListener("input", () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (!q || /^\d{6}$/.test(q)) {
+          suggest.hidden = true;
+          return;
+        }
+        timer = setTimeout(async () => {
+          try {
+            const r = await fetch("/api/v1/close-lab/search?q=" + encodeURIComponent(q));
+            const d = await r.json();
+            if (!d.items?.length) {
+              suggest.hidden = true;
+              return;
+            }
+            suggest.replaceChildren();
+            for (const it of d.items) {
+              const b = document.createElement("button");
+              b.type = "button";
+              const left = document.createElement("b");
+              left.textContent = it.code + " " + it.name;
+              const right = document.createElement("small");
+              right.textContent = it.board_tag || "";
+              b.append(left, right);
+              b.onclick = () => {
+                input.value = it.code;
+                suggest.hidden = true;
+                form.requestSubmit();
+              };
+              suggest.append(b);
+            }
+            suggest.hidden = false;
+          } catch {
+            suggest.hidden = true;
+          }
+        }, 140);
+      });
+      document.addEventListener("click", (e) => {
+        if (!form.contains(e.target)) suggest.hidden = true;
+      });
+      async function resolveCode(raw) {
+        const v = raw.trim();
+        if (/^\d{6}$/.test(v)) return v;
+        const m = v.match(/\b(\d{6})\b/);
+        if (m) return m[1];
+        const r = await fetch("/api/v1/close-lab/search?q=" + encodeURIComponent(v));
+        const d = await r.json();
+        if (d.items?.length) return d.items[0].code;
+        throw Error("未匹配到股票代码，请输入6位代码或准确的股票简称");
+      }
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        suggest.hidden = true;
+        button.disabled = true;
+        main.replaceChildren();
+        statusLine.textContent = "正在获取同花顺资讯…";
+        try {
+          const code = await resolveCode(input.value);
+          input.value = code;
+          const res = await fetch("/api/v1/close-lab/news/" + code);
+          let data = {};
+          try {
+            data = JSON.parse(await res.text());
+          } catch {
+            data = {};
+          }
+          if (!res.ok || !Array.isArray(data.items))
+            throw Error(data.detail || data.message || "查询失败，请检查同花顺密钥配置或股票代码");
+          statusLine.textContent = data.symbol + "　·　" + data.items.length + " 条资讯　·　北京时间";
+          for (const row of data.items) {
+            const el = add(main, "article", "");
+            add(el, "small", row.published_date.slice(0, 16).replace("T", " ") + "　" + row.source);
+            const link = add(el, "a", row.title);
+            if (/^https?:\/\//i.test(row.url)) link.href = row.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            if (row.snippet) add(el, "p", row.snippet);
+          }
+        } catch (e) {
+          statusLine.textContent = e.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>

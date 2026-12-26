@@ -1,0 +1,46 @@
+# Environment & Secrets (NEVER commit real keys)
+.env
+.env.*
+!.env.example
+
+# Market Data, Parquet Dumps, Archives & Personal Trade Journals
+/data/
+*.parquet
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*account_journal*.json
+*alerts_feed*.json
+*delivery_order*
+*交割单*
+
+# Logs & Runtime
+logs/
+*.log
+*.pid
+
+# Python Virtual Environments & Bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tmp
