@@ -1,0 +1,60 @@
+# Secrets & Environment Files (NEVER include in Docker build context)
+.env
+.env.*
+*.env
+
+# Version Control
+.git
+.gitignore
+.github
+
+# Local Market Data, Parquet Dumps, Archives & Personal Broker Journals
+data
+data/
+*.parquet
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*account_journal*.json
+*alerts_feed*.json
+*delivery_order*
+*交割单*
+
+# Logs & Runtime Artifacts
+logs
+logs/
+*.log
+*.pid
+
+# Virtual Environments & Python Caches
+.venv
+.venv/
+venv
+venv/
+env
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Non-Runtime Docs, Screenshots, Tests & Editor Files
+docs/
+tests/
+.agents/
+README.md
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tmp

@@ -197,3 +197,49 @@ def test_standalone_app_and_symbol_normalizer():
     news = client.get("/news.html")
     assert news.status_code == 200 and "/api/v1/close-lab/news/" in news.text
     assert client.get("/api/v1/close-lab/strategies").status_code == 200
+
+
+def test_docker_hygiene_and_dummy_env_isolation(tmp_path, monkeypatch):
+    import fnmatch
+    import re
+
+    from stocklab.config import ROOT, get_config
+
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    dockerignore_lines = [
+        ln.strip()
+        for ln in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+
+    # Defense 1: Dockerfile must never use broad `COPY .` or `ADD .`, and must drop root privileges.
+    for raw in dockerfile.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        assert not re.match(r"^(COPY|ADD)\s+(--\S+\s+)*\.\s", line), f"Unsafe broad copy in Dockerfile: {line}"
+    assert "USER appuser" in dockerfile
+
+    # Defense 2: .dockerignore must block .env variants, data/, parquet dumps, and journals.
+    def is_ignored(rel_path: str) -> bool:
+        for pat in dockerignore_lines:
+            clean = pat.rstrip("/")
+            if fnmatch.fnmatch(rel_path, pat) or fnmatch.fnmatch(rel_path, clean) or rel_path.startswith(clean + "/"):
+                return True
+        return False
+
+    for sensitive in (".env", ".env.local", ".env.production", "data/close_cache/account_journal.json", "daily_k.parquet"):
+        assert is_ignored(sensitive), f"{sensitive} must be ignored by .dockerignore"
+
+    # Defense 3: Verify dummy credentials load cleanly via runtime ENV_FILE without touching repo files.
+    dummy_env = tmp_path / ".env.dummy"
+    dummy_env.write_text(
+        "HITHINK_FINANCE_API_KEY=dummy_hithink_verify_000000\nLLM_API_KEY=dummy_llm_verify_000000\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ENV_FILE", str(dummy_env))
+    monkeypatch.delenv("HITHINK_FINANCE_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    cfg = get_config()
+    assert cfg.hithink_finance_api_key == "dummy_hithink_verify_000000"
+    assert cfg.llm_api_key == "dummy_llm_verify_000000"

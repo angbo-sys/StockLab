@@ -280,10 +280,14 @@ def signal(bars, params):
 
 ### 6. Docker 容器化部署
 
+`Dockerfile` 采用**显式代码白名单 `COPY` + 非 `root` 低权限容器用户（`appuser`）**，配合 `.dockerignore` 双重隔离，确保本地 `.env` 密钥与 `./data` 私有台账绝不会被打包进镜像层，仅在容器运行时按需挂载注入：
+
 ```bash
-cp .env.example .env
-# 编辑 .env 填入 HITHINK_FINANCE_API_KEY 后构建启动（挂载 ./data 持久化 10 年日 K）：
+# 1. 构建纯净运行镜像（不含任何本地 .env 密钥或缓存数据）
 docker build -t stocklab:latest .
+
+# 2. 准备本地私有 .env 并填入 HITHINK_FINANCE_API_KEY，运行时注入环境变量并挂载 ./data：
+cp .env.example .env
 docker run -d --name stocklab --env-file .env -p 127.0.0.1:8018:8018 -v "$(pwd)/data:/app/data" stocklab:latest
 ```
 
@@ -294,6 +298,8 @@ docker run -d --name stocklab --env-file .env -p 127.0.0.1:8018:8018 -v "$(pwd)/
 ```text
 stocklab/
 ├── app.py                         # 独立 FastAPI 服务入口（托管 Bento Web 终端与 /api/v1/close-lab/*）
+├── Dockerfile                     # 显式代码白名单 COPY + 非 root 用户的安全容器镜像定义
+├── .dockerignore                  # 严格阻断 .env、data/ 与交割单进入 Docker 构建上下文
 ├── .env.example                   # 环境变量配置模板（含数据源申请链接，零真实密钥）
 ├── stocklab/
 │   ├── config.py                  # 环境变量与本地配置加载器
@@ -318,7 +324,7 @@ stocklab/
 ├── scripts/close_sentiment.py     # 统一命令行入口（人类终端 & Agent --json 双模式）
 ├── custom_strategies/             # 可扩展自定义日频策略插件
 ├── .agents/skills/a-share-short-term/SKILL.md
-└── tests/                         # 完整离线单元测试套件（48 项 pytest 用例）
+└── tests/                         # 完整离线单元测试套件（49 项 pytest 用例，含容器防泄露回归校验）
 ```
 
 ---
@@ -327,7 +333,7 @@ stocklab/
 
 ### 隐私与密钥安全设计
 
-- 本仓库不包含任何第三方 API Key；`.env`、`/data/` 行情缓存、个人持仓、券商交割单及交易台账（`account_journal.json`）均已在 [`.gitignore`](.gitignore) 中严格排除。
+- 本仓库不包含任何第三方 API Key；`.env`、`/data/` 行情缓存、个人持仓、券商交割单及交易台账（`account_journal.json`）均已在 [`.gitignore`](.gitignore) 与 [`.dockerignore`](.dockerignore) 中双重排除，且 [`Dockerfile`](Dockerfile) 禁用宽泛 `COPY . .`、仅按显式代码白名单构建并以非 `root` 用户运行。
 - 同花顺 `HiThinkClient` 在请求异常、超时或配额限制时绝不在日志或异常消息中拼接 `X-api-key` 或短期预签名下载 URL。
 - 单元测试可在完全断网且屏蔽 `.env` 的环境下验证：
   ```bash
